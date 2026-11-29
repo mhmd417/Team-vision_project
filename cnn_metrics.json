@@ -1,0 +1,15 @@
+{
+  "test_all": {
+    "n": 10039,
+    "accuracy": 0.9940233090945313,
+    "loss": 0.02127693976950157
+  },
+  "test_madbase": {
+    "n": 10000,
+    "accuracy": 0.994
+  },
+  "test_students": {
+    "n": 39,
+    "accuracy": 1.0
+  }
+}
