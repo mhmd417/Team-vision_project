@@ -4,3 +4,6 @@ numpy
 Pillow
 matplotlib
 opencv-python
+streamlit
+plotly
+pandas
