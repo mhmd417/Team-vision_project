@@ -1,3 +1,59 @@
+[README (1).md](https://github.com/user-attachments/files/35767009/README.1.md)
+# Person 5 – Application & Results (Streamlit)
+
+A web app that lets anyone upload an image of Arabic-Indic digits, runs the project's models on it, and compares their predictions and training results with tables and graphs.
+
+## Task
+- Build the interface with Streamlit.
+- Add image upload and show the result.
+- Integrate the models (Custom CNN, ResNet18, MobileNetV2) in the same app.
+- Compare the results with graphs and tables.
+
+## Files
+| File | Purpose |
+|---|---|
+| `app.py` | The Streamlit application (must stay in the repo root, next to `cnn_model.py` and `tl_model.py`) |
+| `requirements.txt` | Dependencies, including `streamlit`, `plotly` and `pandas` |
+
+## Run
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+## Expected files
+The app loads whatever exists and warns about the rest, so it never crashes on a missing model.
+
+| Model | Checkpoint | Metrics / history | Images |
+|---|---|---|---|
+| Custom CNN | `best_cnn.pth` | `cnn_metrics.json`, `history.csv` | `cnn_confusion_matrix.png`, `cnn_curves.png` |
+| ResNet18 | `runs/resnet18/best_model.pt` | `runs/resnet18/metrics.json`, `history.json` | `confusion_matrix.png`, `training_curves.png` |
+| MobileNetV2 | `runs/mobilenet_v2/best_model.pt` | `runs/mobilenet_v2/metrics.json`, `history.json` | `confusion_matrix.png`, `training_curves.png` |
+
+## Features
+**Predict & Compare tab**
+- Upload an image or pick a sample from `Arabic_digits/Full_line`.
+- Two input modes: single digit, or a multi-digit number.
+- Segmentation uses the same helpers as the dataset preparation (`Arabic_digits/src/prepare_dataset.py`), so crops are 28×28, black digit on white background, exactly like the training data.
+- Choose which models to run. The predicted number is shown in Arabic-Indic and Latin digits, with the confidence of each digit and whether the models agree.
+- Per-digit table, confidence graph, inference-time graph, and class probabilities for any digit position.
+- Optional "True number" field to count how many digits each model got right.
+- Download the results as CSV.
+
+**Training Metrics tab**
+- One comparison table for all models (test accuracy, test loss, training time, model size, parameters, inference time).
+- A live inference benchmark that measures every model with the same protocol (median of 100 runs on one 28×28 digit).
+- Bar charts for the chosen metrics, per-digit accuracy, and validation curves of all models together.
+- Confusion matrices and the saved training curves.
+
+## Notes
+- Models are loaded once with `@st.cache_resource`.
+- **Demo models** (sidebar checkbox) gives random predictions for missing checkpoints, only for developing the interface. Never use those results in the report.
+- The Custom CNN metrics file does not contain training time, per-digit accuracy or inference time. The app computes model size and parameters itself and measures inference with the benchmark button. Add `train_seconds` to `cnn_metrics.json` to show its training time.
+- For a fair comparison, the transfer-learning models must be evaluated on the same test set as the Custom CNN (`test_all`: 10,039 images).
+
+---
+
 # Person 4 – Transfer Learning (ResNet18 / MobileNetV2)
 
 Adapts a pretrained model (ImageNet) to recognize Arabic digits 0–9. It is trained on the same data as the Custom CNN so the comparison between the two is fair.
