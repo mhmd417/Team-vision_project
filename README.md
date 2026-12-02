@@ -1,4 +1,4 @@
-[README (1).md](https://github.com/user-attachments/files/35767009/README.1.md)
+[README.md](https://github.com/user-attachments/files/35767040/README.md)
 # Person 5 – Application & Results (Streamlit)
 
 A web app that lets anyone upload an image of Arabic-Indic digits, runs the project's models on it, and compares their predictions and training results with tables and graphs.
