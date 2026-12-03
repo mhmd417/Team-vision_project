@@ -132,6 +132,8 @@ def save_annotated_image(gray: np.ndarray, result: RecognitionResult, output_pat
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Segment and recognize Arabic-Indic digits")
     parser.add_argument("image", help="Path to an input grayscale or color image")
     parser.add_argument("--mode", choices=("single", "multi"), default="multi")
