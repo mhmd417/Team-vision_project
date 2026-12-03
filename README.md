@@ -124,3 +124,29 @@ number = "".join(map(str, digits))
 - **Person 3 (Pipeline):** replace the Custom CNN call with `clf.predict_batch(crops)`. The crops must be prepared the same way as the training data (same background color).
 - **Person 5 (App):** load both models once (`@st.cache_resource` in Streamlit) and add a selectbox to switch between them.
 - **Person 2:** the Custom CNN must be evaluated on the same `test/` folder and the same data split.
+
+## Segmentation and Recognition Pipeline
+
+`recognition_pipeline.py` provides the reusable Person 3 pipeline. It uses the shared preprocessing helpers, segments multi-digit images into 28×28 crops, and recognizes each crop with `best_cnn.pth`.
+
+```bash
+# Multi-digit image
+python recognition_pipeline.py Arabic_digits/Full_line/p1.jpeg --mode multi
+
+# Single 28×28 or full-photo digit
+python recognition_pipeline.py path/to/digit.png --mode single
+
+# Save JSON and an annotated image
+python recognition_pipeline.py path/to/image.png --mode multi --json-output result.json --image-output result.png
+```
+
+Python usage:
+
+```python
+from recognition_pipeline import DigitRecognitionPipeline
+
+pipeline = DigitRecognitionPipeline()
+result = pipeline.recognize_file("path/to/image.png", mode="multi")
+print(result.latin_number)
+print(result.arabic_digits)
+```
