@@ -32,6 +32,17 @@ class RecognitionPipelineTests(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             DigitRecognitionPipeline(Path("missing_checkpoint.pth"))
 
+    def test_blank_image_has_no_digits(self):
+        image = np.full((28, 28), 255, dtype=np.uint8)
+        crops, boxes = segment_single_digit(image)
+        self.assertEqual(crops, [])
+        self.assertEqual(boxes, [])
+
+    def test_invalid_grayscale_input_is_rejected(self):
+        color_image = np.zeros((28, 28, 3), dtype=np.uint8)
+        with self.assertRaises(ValueError):
+            segment_digits(color_image)
+
 
 if __name__ == "__main__":
     unittest.main()

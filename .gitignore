@@ -1,4 +1,9 @@
 Arabic_digits/debug/
 Arabic_digits/data/processed/
+runs/
+*.pt
 __pycache__/
+*.py[cod]
+.venv/
+venv/
 *.rar

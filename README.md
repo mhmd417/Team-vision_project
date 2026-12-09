@@ -1,131 +1,160 @@
-# Arabic-Indic Digit Recognition — Transfer Learning Models
+# Arabic-Indic Digit Recognition
 
-This package provides a reusable `models.py` for the handwritten Arabic-Indic
-digit project (digits 0–9), using PyTorch.
+مشروع كامل للتعرف على الأرقام العربية الهندية المكتوبة بخط اليد، ومقارنة نموذج CNN مخصص مع نماذج Transfer Learning المبنية على ResNet18 وMobileNetV2.
 
-## Included models
-- `custom_cnn`: baseline CNN trained from scratch.
-- `resnet18`: ImageNet-pretrained ResNet18 for Transfer Learning.
-- `mobilenet_v2`: ImageNet-pretrained MobileNetV2 for Transfer Learning.
+## النماذج
 
-All models return 10 logits per image. The pretrained models accept grayscale
-input `[B, 1, H, W]` and internally replicate it to three channels.
+- **Custom CNN:** مدرّب من الصفر ويحمل `28x28` grayscale.
+- **ResNet18:** ImageNet pretrained وخاصية Fine-tuning.
+- **MobileNetV2:** ImageNet pretrained وخاصية Fine-tuning.
 
-## 1. Install dependencies
+## المتطلبات
 
 ```bash
-pip install torch torchvision
+pip install -r requirements.txt
 ```
 
-For pretrained weights, an internet connection may be needed the first time
-you build the model with `pretrained=True`. The weights are then cached locally
-by Torch.
+يتطلب تدريب نماذج التعلّم بالنقل اتصالًا بالإنترنت عند أول تحميل لأوزان ImageNet.
 
-## 2. Put the file in your project
+## تجهيز البيانات
 
-Copy `models.py` into your project's `src/` folder (or keep it beside your
-training script). Import it using the matching Python path.
+المشروع يتوقع إعداد MADBase وبيانات الطلاب بالشكل الآتي:
 
-Example if it is in `src/models.py`:
-
-```python
-from src.models import build_model
-
-model = build_model(
-    model_name="resnet18",  # or "mobilenet_v2" or "custom_cnn"
-    num_classes=10,
-    pretrained=True,
-    freeze_backbone=True,
-)
+```text
+Arabic_digits/
+  madbase/
+  custom_dataset/
+    0/ ... 9/
 ```
 
-## 3. Training setup
-
-```python
-import torch
-import torch.nn as nn
-from src.models import build_model
-
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-model = build_model(
-    "resnet18",
-    num_classes=10,
-    pretrained=True,
-    freeze_backbone=True,
-).to(device)
-
-criterion = nn.CrossEntropyLoss()
-optimizer = torch.optim.Adam(
-    (p for p in model.parameters() if p.requires_grad),
-    lr=1e-3,
-)
-
-# In your training loop:
-# images: [batch, 1, H, W] float tensors
-# labels: [batch] integer class IDs from 0 to 9
-images = images.to(device)
-labels = labels.to(device).long()
-
-optimizer.zero_grad()
-logits = model(images)
-loss = criterion(logits, labels)
-loss.backward()
-optimizer.step()
-```
-
-To fine-tune the whole pretrained network after training the new head, rebuild
-with `freeze_backbone=False` and use a smaller learning rate, for example
-`1e-4` or `1e-5`.
-
-## 4. Important preprocessing notes
-
-- Keep labels as integer IDs `0, 1, ..., 9`; do not one-hot encode labels when
-  using `CrossEntropyLoss`.
-- Input tensors must be `[B, 1, H, W]` (or `[B, 3, H, W]` for pretrained
-  models) and floating point.
-- The pretrained backbones were originally trained on ImageNet RGB images.
-  This implementation replicates grayscale into RGB, but it does **not**
-  resize or normalize automatically. Use the same image size and preprocessing
-  consistently in training, validation, testing, and inference.
-- For a simple initial experiment, resize images to `224x224`, convert to
-  tensor, then normalize each replicated RGB channel with ImageNet mean
-  `[0.485, 0.456, 0.406]` and std `[0.229, 0.224, 0.225]`.
-  Because all three channels originate from the same grayscale image, using
-  ImageNet normalization is a practical starting point; compare validation
-  performance with normalization suited to your dataset if needed.
-- If your existing pipeline uses a different input size or normalization,
-  keep it consistent and validate the results. Do not mix preprocessing
-  conventions between training and inference.
-
-## 5. Run the basic interface test
-
-From the folder containing `models.py`:
+استخدم الأمر التالي لتوليد مجموعات التدريب والتحقق والاختبار:
 
 ```bash
-python models.py
+python Arabic_digits/src/prepare_dataset.py prepare \
+  --train_src Arabic_digits/madbase/MAHDBase_TrainingSet \
+              Arabic_digits/custom_dataset \
+  --test_src Arabic_digits/madbase/MAHDBase_TestingSet \
+  --out Arabic_digits/data/processed \
+  --seed 42
 ```
 
-The script creates all three models without downloading pretrained weights,
-passes a dummy grayscale batch through each, and checks that each output has
-shape `[2, 10]`. This verifies the model interfaces and output dimensions; it
-does not measure accuracy or prove compatibility with every part of your
-project pipeline.
+يقسم إعداد البيانات حسب الكاتب لمنع تسرب العينات بين المجموعات، ويولد:
 
-## Project integration checklist
+- `manifest.csv`
+- `meta.json`
+- `preview_train.png`
+- مجلدات `train/`, `val/`, و`test/`
 
-1. Confirm the dataset labels map correctly to digits 0–9.
-2. Confirm the dataset loader returns image tensors `[B, 1, H, W]`.
-3. Use the same preprocessing for train/validation/test/inference.
-4. Train using `CrossEntropyLoss` with integer labels.
-5. Save the best checkpoint based on validation performance.
-6. Evaluate once on the held-out test set and report accuracy plus a confusion
-   matrix (and per-class metrics if required).
-7. Compare Custom CNN, ResNet18, and MobileNetV2 on the same data splits.
+مثال على اختيار بيانات الاختبار الرسمية من MADBase فقط موضح أعلاه. عند عدم تمرير `--test_src`، يتم إنشاء مجموعة الاختبار عن طريق تقسيم الكُتّاب حسب النسبة المحددة بـ `--test_ratio`.
 
-## Scope / limitations
+## تدريب النماذج
 
-This file supplies model architectures and transfer-learning setup. It does
-not include your dataset, training loop, evaluation pipeline, Arabic digit
-segmentation, or Streamlit interface. Those components must be connected to
-this module in your existing project.
+### تدريب Custom CNN
+
+استخدم دفتر `Custom_CNN.ipynb` أو الموديل الموجود في `cnn_model.py` بعد تجهيز البيانات.
+
+احفظ ناتج التدريب في:
+
+```text
+best_cnn.pth
+cnn_metrics.json
+history.csv
+cnn_confusion_matrix.png
+cnn_curves.png
+```
+
+### تدريب ResNet18
+
+```bash
+python train_transfer.py \
+  --data-dir Arabic_digits/data/processed \
+  --arch resnet18 \
+  --out-dir runs/resnet18
+```
+
+### تدريب MobileNetV2
+
+```bash
+python train_transfer.py \
+  --data-dir Arabic_digits/data/processed \
+  --arch mobilenet_v2 \
+  --out-dir runs/mobilenet_v2
+```
+
+تتدرّب النماذج على مرحلتين: تدريب رأس التصنيف فقط، ثم Fine-tuning للشبكة كاملة بمعدل تعلم أصغر. بعد التدريب يحفظ كل نموذج:
+
+- `best_model.pt`
+- `metrics.json`
+- `history.json`
+- `training_curves.png`
+- `confusion_matrix.png`
+
+اختبار سريع لا يحتاج إنترنت:
+
+```bash
+python train_transfer.py --smoke-test
+```
+
+## تشغيل واجهة المقارنة
+
+بعد تدريب النماذج وتشغيل نقطة الإيقاف الخاصة بـ CNN:
+
+```bash
+streamlit run app.py
+```
+
+تتيح الواجهة:
+
+- التنبؤ برقم واحد أو رقم متعدد.
+- مقارنة النماذج الثلاثة.
+- عرض الثقة ووقت الاستنتاج.
+- عرض مقاييس التدريب وConfusion Matrix.
+- تنزيل نتائج التنبؤ بصيغة CSV.
+
+إذا كان checkpoint ناقصًا، يعرض التطبيق تحذيرًا عند الوضع العادي. يمكن تفعيل نماذج Demo في الشريط الجانبي لأغراض واجهة المستخدم فقط، ولا ينبغي استخدامها في التقرير العلمي.
+
+## تشغيل خط التعرّف في سطر الأوامر
+
+رقم واحد:
+
+```bash
+python recognition_pipeline.py image.png --mode single
+```
+
+عدد متعدد الأرقام:
+
+```bash
+python recognition_pipeline.py image.png --mode multi \
+  --json-output result.json \
+  --image-output annotated.png
+```
+
+لتجربة نموذج التعلّم بالنقل:
+
+```bash
+python predict.py \
+  --checkpoint runs/resnet18/best_model.pt \
+  --image digit.png
+```
+
+## الاختبارات
+
+```bash
+python -m unittest test_recognition_pipeline.py -v
+```
+
+يجب تنفيذ الاختبارات بعد تثبيت المكتبات. الاختبارات تستخدم نموذجًا وهميًا لسلامة خط المعالجة ولا تختبر جودة دقة النماذج المدربة.
+
+## ترتيب المقارنة العلمي
+
+لإجراء مقارنة عادلة:
+
+1. استخدم نفس مجلد `test/` لكل النماذج.
+2. استخدم نفس البذرة وتقسيم البيانات حسب الكاتب.
+3. قيّم مجموعة الاختبار مرة واحدة فقط بعد الانتهاء من التدريب والاختيار بواسطة مجموعة التحقق.
+4. قارن Accuracy وLoss وTraining time وModel size وInference time وPer-class metrics.
+5. أرفق confusion matrix لكل نموذج ولا تقارن مع أرقام من تقسيمات أو مصادر مختلفة.
+
+## ملاحظات المعالجة المسبقة
+
+يُستخدم النموذج الخطي لقياسات المشروع في ظل الصورة grayscale بحجم `28x28`، بينما نماذج ResNet18 وMobileNetV2 تستخدم 3 قنوات و`64x64` افتراضيًا مع توحيد ImageNet. يجب ألا تتغير طريقة تجهيز صورة الاستنتاج عن طريقة تجهيز صور التدريب.
