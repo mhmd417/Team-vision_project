@@ -1,70 +1,80 @@
-# Person 4 – Transfer Learning (ResNet18 / MobileNetV2)
+# Person 4 - Transfer Learning (ResNet18 / MobileNetV2)
 
-تعديل موديل جاهز (ImageNet) عشان يتعرف على الأرقام العربية ٠–٩، وبيتدرب على نفس الداتا بتاعة الـ Custom CNN عشان المقارنة تبقى عادلة.
+This module adapts ImageNet-pretrained models to recognize Arabic-Indic digits `0` through `9`. It uses the same processed dataset as the custom CNN for a fair comparison.
 
-## الملفات
-| الملف | وظيفته |
+## Files
+
+| File | Purpose |
 |---|---|
-| `tl_model.py` | بناء الموديل + الـ transforms + حفظ/تحميل + كلاس `DigitClassifier` (ده اللي Person 3 و Person 5 يستخدموه) |
-| `train_transfer.py` | التدريب والتقييم وحفظ النتايج |
-| `predict.py` | تجربة سريعة على صورة رقم واحد |
-| `transfer_learning_colab.ipynb` | نوتبوك جاهز لـ Google Colab |
-| `requirements.txt` | المكتبات |
+| `tl_model.py` | Build models, transforms, checkpoint handling, and `DigitClassifier` |
+| `train_transfer.py` | Train, evaluate, and save transfer-learning models |
+| `predict.py` | Quick inference test for one digit |
+| `transfer_learning_colab.ipynb` | Google Colab notebook |
+| `requirements.txt` | Python dependencies |
 
-## شكل الداتا المطلوب (لازم Person 1 يلتزم بيه)
-```
+## Required Dataset Structure
+
+```text
 data/
-  train/0 … train/9
-  val/0   … val/9
-  test/0  … test/9
+  train/0 ... train/9
+  val/0   ... val/9
+  test/0  ... test/9
 ```
-- اسم الفولدر = الرقم (`0`–`9`) بالظبط، والكود بيرفض أي أسماء تانية.
-- الصورة أي حجم (الكود بيعمل Resize)، Grayscale أو RGB (الكود بيحوّلها).
-- **الأهم:** نفس اللون في كل الداتا والـ pipeline: يا رقم أبيض على خلفية سودا (زي MADBase) يا العكس. الموديل مش بيقلب الألوان. الكود بيكتشف الخلفية أوتوماتيك للـ augmentation بس.
 
-## التشغيل
+- Folder names must be exactly `0` through `9`; the loader rejects other names.
+- Images may have any size because the code resizes them automatically.
+- Grayscale and RGB images are supported and converted consistently.
+- Training and inference must use the same digit polarity: black digit on white background or white digit on black background. This module does not automatically invert images.
+
+## Running
+
 ```bash
 pip install -r requirements.txt
 
-# 1) اختبار سريع (من غير داتا ولا إنترنت) – لازم يطبع SMOKE TEST PASSED
+# Offline smoke test with synthetic data
 python train_transfer.py --smoke-test
 
-# 2) التدريب
-python train_transfer.py --data-dir data --arch resnet18     --out-dir runs/resnet18
+# Training
+python train_transfer.py --data-dir data --arch resnet18 --out-dir runs/resnet18
 python train_transfer.py --data-dir data --arch mobilenet_v2 --out-dir runs/mobilenet_v2
 ```
-(أول مرة بينزّل أوزان ImageNet تلقائي، فلازم إنترنت – Colab مفيهاش مشكلة.)
 
-### بيعمل إيه في التدريب (على مرحلتين)
-1. **Head only** (3 epochs): الـ backbone متجمّد وبنتدرب بس على الطبقة الأخيرة الجديدة (10 outputs).
-2. **Fine-tuning** (12 epochs): نفك كل الطبقات ونكمل بـ learning rate أقل (`1e-4`) مع Cosine scheduler.
+The first run may download pretrained ImageNet weights and therefore requires internet access.
 
-- الـ input: 3 قنوات، حجم `64×64` (قابل للتغيير بـ `--img-size`)، Normalization بتاع ImageNet.
-- Augmentation خفيف (دوران ±10°، إزاحة، تكبير/تصغير). **من غير Flip** لأن قلب الرقم بيغيّر معناه.
-- الموديل المحفوظ هو أحسن epoch على الـ **Validation**، والـ Test بيتقاس مرة واحدة في الآخر.
+## Training Stages
 
-## المخرجات (جوه `--out-dir`)
-| الملف | محتواه |
+1. **Head-only stage:** Freeze the backbone and train only the new 10-class head.
+2. **Fine-tuning stage:** Train all layers with a smaller learning rate.
+
+- Input: three channels at `64x64` by default.
+- Normalization: ImageNet mean and standard deviation.
+- Augmentation: small rotations, translations, scaling, and shear.
+- Horizontal flipping is not used because it changes digit meaning.
+- The checkpoint with the highest validation accuracy and lowest validation loss is saved.
+- The test set is evaluated once with the final best checkpoint.
+
+## Outputs
+
+Inside the selected `--out-dir`:
+
+| File | Contents |
 |---|---|
-| `best_model.pt` | الموديل (+ الـ arch وحجم الصورة وأسماء الكلاسات) |
-| `metrics.json` | Test accuracy/loss، دقة كل رقم، وقت التدريب، حجم الموديل (MB)، عدد الـ parameters، زمن الـ Inference لرقم واحد (CPU/GPU) |
-| `history.json` | Loss/Accuracy لكل epoch |
-| `training_curves.png` | رسم Loss و Accuracy (Train vs Val) |
-| `confusion_matrix.png` | Confusion matrix على الـ Test |
+| `best_model.pt` | Model, architecture, image size, and class names |
+| `metrics.json` | Test accuracy/loss, per-digit accuracy, training time, model size, parameters, and CPU/GPU inference time |
+| `history.json` | Loss and accuracy for every epoch |
+| `training_curves.png` | Training and validation curves |
+| `confusion_matrix.png` | Test-set confusion matrix |
 
-دي بالظبط مقاييس المقارنة المطلوبة في Phase 3 (Accuracy, Loss, Training time, Model size, Inference time).
+## Integration
 
-## الدمج مع باقي المشروع
 ```python
 from tl_model import DigitClassifier
 
-clf = DigitClassifier("runs/resnet18/best_model.pt")   # CPU أو GPU أوتوماتيك
-
-# crops = قايمة صور الأرقام بعد الـ segmentation، بالترتيب الصح
-# (numpy uint8 من OpenCV: Grayscale أو BGR، أو PIL Image)
-digits, confs = clf.predict_batch(crops)
+clf = DigitClassifier("runs/resnet18/best_model.pt")
+digits, confidences = clf.predict_batch(crops)
 number = "".join(map(str, digits))
 ```
-- **Person 3 (Pipeline):** استبدل استدعاء الـ Custom CNN بـ `clf.predict_batch(crops)`. الـ crops لازم تطلع بنفس تحضير الداتا (نفس لون الخلفية).
-- **Person 5 (App):** حمّل الاتنين مرة واحدة (`@st.cache_resource` في Streamlit) واعمل selectbox للاختيار بينهم.
-- **Person 2:** لازم الـ Custom CNN يتقيّم على نفس فولدر `test/` ونفس تقسيم الداتا.
+
+- Segmentation crops must use the same polarity and preprocessing as the training dataset.
+- The application should load one checkpoint at a time with caching and display clear missing-checkpoint warnings.
+- All models should be evaluated on the same test split.

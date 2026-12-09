@@ -1,24 +1,24 @@
 # Arabic-Indic Digit Recognition
 
-مشروع كامل للتعرف على الأرقام العربية الهندية المكتوبة بخط اليد، ومقارنة نموذج CNN مخصص مع نماذج Transfer Learning المبنية على ResNet18 وMobileNetV2.
+This project recognizes handwritten Arabic-Indic digits (0–9) and compares a custom CNN with transfer-learning models based on ResNet18 and MobileNetV2.
 
-## النماذج
+## Models
 
-- **Custom CNN:** مدرّب من الصفر ويحمل `28x28` grayscale.
-- **ResNet18:** ImageNet pretrained وخاصية Fine-tuning.
-- **MobileNetV2:** ImageNet pretrained وخاصية Fine-tuning.
+- **Custom CNN:** Trained from scratch and uses `28x28` grayscale images.
+- **ResNet18:** ImageNet-pretrained model with fine-tuning support.
+- **MobileNetV2:** ImageNet-pretrained model with fine-tuning support.
 
-## المتطلبات
+## Requirements
 
 ```bash
 pip install -r requirements.txt
 ```
 
-يتطلب تدريب نماذج التعلّم بالنقل اتصالًا بالإنترنت عند أول تحميل لأوزان ImageNet.
+Training the transfer-learning models requires internet access the first time ImageNet weights are downloaded.
 
-## تجهيز البيانات
+## Dataset Preparation
 
-المشروع يتوقع إعداد MADBase وبيانات الطلاب بالشكل الآتي:
+The project expects MADBase and student data to be organized as follows:
 
 ```text
 Arabic_digits/
@@ -27,7 +27,7 @@ Arabic_digits/
     0/ ... 9/
 ```
 
-استخدم الأمر التالي لتوليد مجموعات التدريب والتحقق والاختبار:
+Generate the training, validation, and test datasets with:
 
 ```bash
 python Arabic_digits/src/prepare_dataset.py prepare \
@@ -38,22 +38,28 @@ python Arabic_digits/src/prepare_dataset.py prepare \
   --seed 42
 ```
 
-يقسم إعداد البيانات حسب الكاتب لمنع تسرب العينات بين المجموعات، ويولد:
+Dataset preparation splits the samples by writer to prevent data leakage and generates:
 
 - `manifest.csv`
 - `meta.json`
 - `preview_train.png`
-- مجلدات `train/`, `val/`, و`test/`
+- `train/`, `val/`, and `test/` directories
 
-مثال على اختيار بيانات الاختبار الرسمية من MADBase فقط موضح أعلاه. عند عدم تمرير `--test_src`، يتم إنشاء مجموعة الاختبار عن طريق تقسيم الكُتّاب حسب النسبة المحددة بـ `--test_ratio`.
+If `--test_src` is omitted, the test set is created by splitting writers according to `--test_ratio`.
 
-## تدريب النماذج
+To replace an existing output directory, explicitly add `--overwrite`:
 
-### تدريب Custom CNN
+```bash
+python Arabic_digits/src/prepare_dataset.py prepare --out Arabic_digits/data/processed --overwrite
+```
 
-استخدم دفتر `Custom_CNN.ipynb` أو الموديل الموجود في `cnn_model.py` بعد تجهيز البيانات.
+## Training
 
-احفظ ناتج التدريب في:
+### Custom CNN
+
+Use `Custom_CNN.ipynb` or the model in `cnn_model.py` after preparing the dataset.
+
+Save the training outputs as:
 
 ```text
 best_cnn.pth
@@ -63,7 +69,7 @@ cnn_confusion_matrix.png
 cnn_curves.png
 ```
 
-### تدريب ResNet18
+### ResNet18
 
 ```bash
 python train_transfer.py \
@@ -72,7 +78,7 @@ python train_transfer.py \
   --out-dir runs/resnet18
 ```
 
-### تدريب MobileNetV2
+### MobileNetV2
 
 ```bash
 python train_transfer.py \
@@ -81,7 +87,9 @@ python train_transfer.py \
   --out-dir runs/mobilenet_v2
 ```
 
-تتدرّب النماذج على مرحلتين: تدريب رأس التصنيف فقط، ثم Fine-tuning للشبكة كاملة بمعدل تعلم أصغر. بعد التدريب يحفظ كل نموذج:
+The transfer-learning models train in two stages: classifier-head training, followed by fine-tuning the full network with a smaller learning rate.
+
+Each transfer-learning run saves:
 
 - `best_model.pt`
 - `metrics.json`
@@ -89,39 +97,39 @@ python train_transfer.py \
 - `training_curves.png`
 - `confusion_matrix.png`
 
-اختبار سريع لا يحتاج إنترنت:
+Run a fast offline smoke test with:
 
 ```bash
 python train_transfer.py --smoke-test
 ```
 
-## تشغيل واجهة المقارنة
+## Streamlit Application
 
-بعد تدريب النماذج وتشغيل نقطة الإيقاف الخاصة بـ CNN:
+After training the models:
 
 ```bash
 streamlit run app.py
 ```
 
-تتيح الواجهة:
+The application provides:
 
-- التنبؤ برقم واحد أو رقم متعدد.
-- مقارنة النماذج الثلاثة.
-- عرض الثقة ووقت الاستنتاج.
-- عرض مقاييس التدريب وConfusion Matrix.
-- تنزيل نتائج التنبؤ بصيغة CSV.
+- Single-digit and multi-digit recognition.
+- Comparison of all available models.
+- Confidence and inference-time results.
+- Training metrics and confusion matrices.
+- CSV export of prediction results.
 
-إذا كان checkpoint ناقصًا، يعرض التطبيق تحذيرًا عند الوضع العادي. يمكن تفعيل نماذج Demo في الشريط الجانبي لأغراض واجهة المستخدم فقط، ولا ينبغي استخدامها في التقرير العلمي.
+If a checkpoint is missing, the application reports a warning by default. Demo models can be enabled only for UI development; they must not be used in the project report.
 
-## تشغيل خط التعرّف في سطر الأوامر
+## Recognition Pipeline
 
-رقم واحد:
+Recognize a single digit:
 
 ```bash
 python recognition_pipeline.py image.png --mode single
 ```
 
-عدد متعدد الأرقام:
+Recognize multiple digits:
 
 ```bash
 python recognition_pipeline.py image.png --mode multi \
@@ -129,7 +137,7 @@ python recognition_pipeline.py image.png --mode multi \
   --image-output annotated.png
 ```
 
-لتجربة نموذج التعلّم بالنقل:
+Test a transfer-learning model:
 
 ```bash
 python predict.py \
@@ -137,24 +145,22 @@ python predict.py \
   --image digit.png
 ```
 
-## الاختبارات
+## Tests
 
 ```bash
 python -m unittest test_recognition_pipeline.py -v
 ```
 
-يجب تنفيذ الاختبارات بعد تثبيت المكتبات. الاختبارات تستخدم نموذجًا وهميًا لسلامة خط المعالجة ولا تختبر جودة دقة النماذج المدربة.
+Install the dependencies before running tests. The current tests validate pipeline behavior and do not prove the accuracy of trained models.
 
-## ترتيب المقارنة العلمي
+## Fair Comparison Guidelines
 
-لإجراء مقارنة عادلة:
+1. Use the same test directory for every model.
+2. Use the same seed and writer-based split.
+3. Evaluate the test set only once, after training and validation-based model selection.
+4. Compare Accuracy, Loss, Training Time, Model Size, Inference Time, and per-class metrics.
+5. Include a confusion matrix for each model and do not compare results from different splits or datasets.
 
-1. استخدم نفس مجلد `test/` لكل النماذج.
-2. استخدم نفس البذرة وتقسيم البيانات حسب الكاتب.
-3. قيّم مجموعة الاختبار مرة واحدة فقط بعد الانتهاء من التدريب والاختيار بواسطة مجموعة التحقق.
-4. قارن Accuracy وLoss وTraining time وModel size وInference time وPer-class metrics.
-5. أرفق confusion matrix لكل نموذج ولا تقارن مع أرقام من تقسيمات أو مصادر مختلفة.
+## Preprocessing Notes
 
-## ملاحظات المعالجة المسبقة
-
-يُستخدم النموذج الخطي لقياسات المشروع في ظل الصورة grayscale بحجم `28x28`، بينما نماذج ResNet18 وMobileNetV2 تستخدم 3 قنوات و`64x64` افتراضيًا مع توحيد ImageNet. يجب ألا تتغير طريقة تجهيز صورة الاستنتاج عن طريقة تجهيز صور التدريب.
+The custom CNN uses `28x28` grayscale images with a black digit on a white background. ResNet18 and MobileNetV2 use three channels and `64x64` images by default with ImageNet normalization. Inference preprocessing must match training preprocessing.
